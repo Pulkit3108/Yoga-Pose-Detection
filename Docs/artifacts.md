@@ -5,12 +5,12 @@ This repository includes the original course-project material alongside the Flas
 | Location | Purpose | Handling |
 | --- | --- | --- |
 | `app.py`, `templates/`, `static/` | Flask user interface and inference routes | Runtime application source. |
-| `detect_pose.pkl` | Gradient Boosting classifier loaded by the Flask app | Treat as a binary compatibility artifact; use scikit-learn 0.24.2 unless it is retrained and revalidated. |
+| `detect_pose.pkl` | Historical Gradient Boosting classifier | Retained for provenance. The app fits from the landmark CSV and never loads this pickle. |
 | `Machine Learning Code/` | Landmark-feature classifier training/evaluation notebook and CSV | Historical experiment source. The notebook writes the bundled pickle from its Gradient Boosting pipeline. |
 | `Deep Learning Code/` | Separate TensorFlow pose-classification experiment and saved model | Not used by `app.py`; keep its dependencies separate from the Flask app. |
 | `Web Scraper/` | Source-collection notebook and scraped pose text | Historical data-collection material; review source and license terms before reuse. |
 | `Docs/` | Original report, presentation, artifact notes, and demo media | Project documentation, not runtime dependencies. |
-| `upload/` | Files saved by the local upload route | Runtime data. New uploads are ignored by Git and should not be published. |
+| `upload/` | Historical example files | Runtime data. New uploads are ignored by Git and should not be published. |
 
 ## Artifact Boundaries
 

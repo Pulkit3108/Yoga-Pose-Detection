@@ -2,10 +2,9 @@
 from flask import Flask, render_template, request, Response
 from pathlib import Path
 import mediapipe as mp
-import pandas as pd
+from train_model import fit_classifier
 import numpy as np
 import base64
-import pickle
 import cv2
 
 # INITIALIZATION
@@ -18,9 +17,9 @@ pose = mp_pose.Pose(static_image_mode=True,
                     enable_segmentation=True,
                     min_detection_confidence=0.5)
 
-# LOADING MODEL
-with Path(__file__).with_name('detect_pose.pkl').open('rb') as f:
-    model = pickle.load(f)
+# Fit once per process with the installed library and the bundled landmarks.
+model = fit_classifier()
+
 
 # YOGA POSE DETECTION USING IMAGE
 def annotate(frame):
@@ -29,7 +28,7 @@ def annotate(frame):
         return False
     landmarks = result.pose_landmarks.landmark
     row = [coordinate for point in landmarks for coordinate in (point.x, point.y, point.z)]
-    features = pd.DataFrame([row])
+    features = np.asarray([row], dtype=float)
     label = model.predict(features)[0]
     confidence = float(np.max(model.predict_proba(features)[0])) * 100
     if confidence < 50:

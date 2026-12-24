@@ -1,9 +1,7 @@
-# Flask application dependencies. This is a compatibility baseline, not a
-# fully tested lockfile. The exact scikit-learn pin preserves compatibility
-# with the bundled detect_pose.pkl artifact.
-Flask>=2.0,<3.0
-mediapipe>=0.8,<0.11
-numpy>=1.19,<2.0
-opencv-python>=4.5,<5.0
-pandas>=1.2,<2.0
-scikit-learn==0.24.2
+# Python 3.12. Use the MediaPipe Solutions API with its compatible OpenCV package.
+Flask==3.1.3
+Werkzeug==3.1.9
+mediapipe==0.10.21
+numpy==1.26.4
+opencv-contrib-python==4.11.0.86
+scikit-learn==1.7.2
