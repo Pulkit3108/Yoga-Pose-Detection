@@ -74,7 +74,7 @@ That result is a historical notebook output, not an independent benchmark or a g
 ├── Deep Learning Code/            # Separate TensorFlow experiment and saved model
 ├── Web Scraper/                   # Dataset/source collection notebook and text artifacts
 ├── Docs/                          # Original report, presentation, artifact notes, and demo media
-├── upload/                        # Local runtime upload area; do not commit new uploads
+├── upload/                        # Historical sample only
 ```
 
 See [artifact notes](Docs/artifacts.md) before modifying or removing notebooks, models, reports, or source data.
@@ -92,3 +92,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a change. Do not replac
 ## License
 
 No license has been selected. Until one is added, do not assume permission to copy, modify, or redistribute this repository's code, model, data, or documents.
+
+## Local checks
+
+The upload handler accepts PNG and JPEG images within a 10 MiB request limit and decodes
+them in memory. An empty or invalid image should return HTTP 400. A blank image should show
+the no-landmarks result. Both upload and camera input use RGB landmarks. The displayed
+percentage is a model score for one frame. Closing the stream releases the camera.

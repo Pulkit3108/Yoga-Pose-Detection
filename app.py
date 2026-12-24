@@ -1,16 +1,16 @@
 # IMPORTS
 from flask import Flask, render_template, request, Response
-from werkzeug.utils import secure_filename
+from pathlib import Path
 import mediapipe as mp
 import pandas as pd
 import numpy as np
 import base64
 import pickle
 import cv2
-import os
 
 # INITIALIZATION
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 mp_drawing = mp.solutions.drawing_utils
 mp_pose = mp.solutions.pose
 pose = mp_pose.Pose(static_image_mode=True,
@@ -19,85 +19,54 @@ pose = mp_pose.Pose(static_image_mode=True,
                     min_detection_confidence=0.5)
 
 # LOADING MODEL
-with open('detect_pose.pkl', 'rb') as f:
+with Path(__file__).with_name('detect_pose.pkl').open('rb') as f:
     model = pickle.load(f)
 
 # YOGA POSE DETECTION USING IMAGE
-def usingImage(img_path):
-    input_frame = cv2.imread(img_path)
-    result = pose.process(image=input_frame)
-    output_image = input_frame.copy()
-    label = "Unknown Pose"
-    accuracy = 0
-    try:
-        mp_drawing.draw_landmarks(image=output_image, landmark_list=result.pose_landmarks,
-                                  connections=mp_pose.POSE_CONNECTIONS)
-        pose_landmarks = result.pose_landmarks.landmark
-        row = list(np.array([[landmark.x, landmark.y, landmark.z]
-                             for landmark in pose_landmarks]).flatten())
-        X = pd.DataFrame([row])
-        label = model.predict(X)[0]
-        body_language_prob = model.predict_proba(X)[0]
-        accuracy = str(
-            round(body_language_prob[np.argmax(body_language_prob)]*100, 3))
-        if(float(accuracy) < 50):
-            label = "Unknown Pose"
-        cv2.rectangle(output_image, (0, 0), (250, 60),
-                      (0, 0, 255), 1, cv2.LINE_4)
-        cv2.putText(output_image, 'Class', (5, 15),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1, cv2.LINE_4)
-        cv2.putText(output_image, label, (5, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_4)
-        cv2.putText(output_image, 'Accuracy', (150, 15),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1, cv2.LINE_4)
-        cv2.putText(output_image, accuracy, (150, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_4)
-        retval, buffer = cv2.imencode('.jpg', output_image)
-        jpg_as_text = base64.b64encode(buffer)
-        return(jpg_as_text)
-    except:
-        return('')
+def annotate(frame):
+    result = pose.process(image=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    if result.pose_landmarks is None:
+        return False
+    landmarks = result.pose_landmarks.landmark
+    row = [coordinate for point in landmarks for coordinate in (point.x, point.y, point.z)]
+    features = pd.DataFrame([row])
+    label = model.predict(features)[0]
+    confidence = float(np.max(model.predict_proba(features)[0])) * 100
+    if confidence < 50:
+        label = "Unknown Pose"
 
-# YOGA POSE DETECTION USING WEBCAM
+    mp_drawing.draw_landmarks(image=frame, landmark_list=result.pose_landmarks,
+                              connections=mp_pose.POSE_CONNECTIONS)
+    cv2.putText(frame, f"{label} ({confidence:.1f}%)", (5, 25),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+    return True
+
+
+def usingImage(frame):
+    if not annotate(frame):
+        return ""
+    success, buffer = cv2.imencode(".jpg", frame)
+    if not success:
+        return "Image encoding failed", 500
+    return base64.b64encode(buffer).decode("ascii")
+
+
 def usingWebcam():
     camera = cv2.VideoCapture(0)
-    while(True):
-        status, input_frame = camera.read()
-        if(status == False):
-            break
-        else:
-            result = pose.process(image=input_frame)
-            label = "Unknown Pose"
-            accuracy = 0
-            try:
-                mp_drawing.draw_landmarks(image=input_frame, landmark_list=result.pose_landmarks,
-                                          connections=mp_pose.POSE_CONNECTIONS)
-                pose_landmarks = result.pose_landmarks.landmark
-                row = list(np.array([[landmark.x, landmark.y, landmark.z]
-                                     for landmark in pose_landmarks]).flatten())
-                X = pd.DataFrame([row])
-                label = model.predict(X)[0]
-                body_language_prob = model.predict_proba(X)[0]
-                accuracy = str(
-                    round(body_language_prob[np.argmax(body_language_prob)]*100, 3))
-                if(float(accuracy) < 50):
-                    label = "Unknown Pose"
-            except:
-                pass
-            cv2.rectangle(input_frame, (0, 0), (250, 60),
-                          (0, 0, 255), 1, cv2.LINE_4)
-            cv2.putText(input_frame, 'Class', (5, 15),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1, cv2.LINE_4)
-            cv2.putText(input_frame, label, (5, 40),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_4)
-            cv2.putText(input_frame, 'Accuracy', (150, 15),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1, cv2.LINE_4)
-            cv2.putText(input_frame, str(accuracy), (150, 40),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_4)
-        ret, buffer = cv2.imencode('.jpg', input_frame)
-        input_frame = buffer.tobytes()
-        yield(b'--frame\r\n'
-              b'Content-Type: image/jpeg\r\n\r\n' + input_frame + b'\r\n')
+    try:
+        while True:
+            success, frame = camera.read()
+            if not success:
+                break
+            annotate(frame)
+            encoded, buffer = cv2.imencode(".jpg", frame)
+            if not encoded:
+                break
+            yield (b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
+                   + buffer.tobytes() + b"\r\n")
+    finally:
+        camera.release()
+
 
 # ENDPOINTS
 @app.route('/', methods=['GET'])
@@ -115,19 +84,19 @@ def video_capture():
     return(Response(usingWebcam(), mimetype='multipart/x-mixed-replace; boundary=frame'))
 
 
-@app.route('/predict', methods=['GET', 'POST'])
+@app.route('/predict', methods=['POST'])
 def upload():
-    if request.method == 'POST':
-        f = request.files['file']
-        basepath = os.path.dirname(__file__)
-        file_path = os.path.join(
-            basepath, 'upload', secure_filename(f.filename))
-        f.save(file_path)
-        predictions = usingImage(file_path)
-        return predictions
-    return None
+    file = request.files.get('file')
+    if not file or Path(file.filename).suffix.lower() not in {'.jpg', '.png', '.jpeg'}:
+        return 'Choose a PNG or JPEG image', 400
+    data = file.read()
+    if not data:
+        return 'Empty image', 400
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return 'Invalid image', 400
+    return usingImage(image)
 
 
-# MAIN
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()

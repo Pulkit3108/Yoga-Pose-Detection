@@ -51,9 +51,13 @@ $(document).ready(function () {
                     $('#result').text(' Result:  ' + 'No Landmarks Detected');
                 } else {
                     $('.image-section').hide();
-                    $('#result').html('<img src="data:image/png;base64,' + predictions + '"/>');
+                    $('#result').html('<img src="data:image/jpeg;base64,' + predictions + '"/>');
                 }
-                console.log('Success!');
+            },
+            error: function () {
+                $('.loader').hide();
+                $('#btn-predict').show();
+                $('#result').text('Unable to process the image. Try a PNG or JPEG under 10 MiB.').show();
             },
         });
     });
